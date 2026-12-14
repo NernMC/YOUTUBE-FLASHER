@@ -18,17 +18,19 @@
             overflow: hidden;
             transition: background-color 0.04s ease-out;
         }
+        body.chroma-mode {
+            background-color: #00ff00 !important;
+            transition: none;
+        }
         #button-stage {
             display: flex;
             align-items: center;
             gap: 16px;
-            margin-bottom: 50px;
             z-index: 10;
             padding: 24px 32px;
-            background: rgba(15, 15, 15, 0.75);
+            background: rgba(15, 15, 15, 0.85);
             border-radius: 60px;
             border: 1px solid rgba(255, 255, 255, 0.15);
-            backdrop-filter: blur(8px);
         }
         .action-btn {
             display: flex;
@@ -41,7 +43,7 @@
             font-weight: 700;
             padding: 16px 28px;
             cursor: pointer;
-            transition: transform 0.06s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.08s, color 0.08s, box-shadow 0.08s;
+            transition: transform 0.06s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.08s, color 0.08s;
             user-select: none;
         }
         #subBtn.unclicked {
@@ -82,12 +84,8 @@
             background-color: #00e64d;
             color: #051b09;
         }
-        .beat-pop {
-            transform: scale(0.91) !important;
-        }
-        .beat-bounce {
-            transform: scale(1.12) !important;
-        }
+        .beat-pop { transform: scale(0.91) !important; }
+        .beat-bounce { transform: scale(1.12) !important; }
         @keyframes ring {
             0% { transform: rotate(0deg); }
             25% { transform: rotate(22deg); }
@@ -100,24 +98,36 @@
             animation: ring 0.25s ease-in-out;
         }
         #controls {
-            background: rgba(20, 20, 20, 0.85);
+            margin-top: 40px;
+            background: rgba(20, 20, 20, 0.9);
             padding: 18px 28px;
             border-radius: 12px;
             text-align: center;
             border: 1px solid #333;
             z-index: 10;
-            min-width: 280px;
+            min-width: 290px;
         }
-        #startBtn {
+        .hidden {
+            display: none !important;
+        }
+        .btn-row {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-bottom: 10px;
+        }
+        .ctrl-btn {
             background: #ff0000;
             color: #ffffff;
             border: none;
-            padding: 10px 22px;
-            font-size: 15px;
+            padding: 10px 16px;
+            font-size: 14px;
             font-weight: bold;
             border-radius: 6px;
             cursor: pointer;
-            margin-bottom: 10px;
+        }
+        .ctrl-btn.secondary {
+            background: #333;
         }
         #status {
             font-size: 12px;
@@ -139,6 +149,11 @@
             font-size: 13px;
             color: #aaa;
             margin-top: 8px;
+        }
+        .hint {
+            font-size: 11px;
+            color: #666;
+            margin-top: 10px;
         }
     </style>
 </head>
@@ -163,7 +178,10 @@
     </div>
 
     <div id="controls">
-        <button id="startBtn">Start Audio Sync</button>
+        <div class="btn-row">
+            <button id="startBtn" class="ctrl-btn">Start Audio</button>
+            <button id="chromaBtn" class="ctrl-btn secondary">Green Screen: OFF</button>
+        </div>
         <div id="status">Mode: Waiting for audio...</div>
         
         <div class="slider-group">
@@ -174,9 +192,11 @@
             <label for="jingleThreshold">Sleigh Bell Detection Sensitivity</label>
             <input type="range" id="jingleThreshold" min="20" max="150" value="65">
         </div>
-    </div>
-    <script>
+        <div class="hint">Press <strong>H</strong> on your keyboard to hide/show controls</div>
+    </div>    <script>
+        const controls = document.getElementById('controls');
         const startBtn = document.getElementById('startBtn');
+        const chromaBtn = document.getElementById('chromaBtn');
         const thresholdSlider = document.getElementById('threshold');
         const jingleSlider = document.getElementById('jingleThreshold');
         const statusEl = document.getElementById('status');
@@ -191,12 +211,28 @@
 
         let audioCtx, analyser, dataArray;
         let isRunning = false;
+        let isChroma = false;
         
         let holidayScore = 0; 
         let isSubscribed = false;
         let beatStep = 0;
         let wasFlashing = false;
         let likes = 1200;
+
+        // Press 'H' to hide or show controls
+        document.addEventListener('keydown', (e) => {
+            if (e.key.toLowerCase() === 'h') {
+                controls.classList.toggle('hidden');
+            }
+        });
+
+        // Toggle Solid Chroma Key Green Screen
+        chromaBtn.addEventListener('click', () => {
+            isChroma = !isChroma;
+            document.body.classList.toggle('chroma-mode', isChroma);
+            chromaBtn.textContent = isChroma ? "Green Screen: ON" : "Green Screen: OFF";
+            chromaBtn.style.background = isChroma ? "#00b33c" : "#333";
+        });
 
         startBtn.addEventListener('click', async () => {
             if (isRunning) return;
@@ -211,7 +247,7 @@
                 
                 dataArray = new Uint8Array(analyser.frequencyBinCount);
                 isRunning = true;
-                startBtn.textContent = "Listening to Beat...";
+                startBtn.textContent = "Listening...";
                 startBtn.style.opacity = "0.5";
                 
                 renderLoop();
@@ -257,17 +293,21 @@
                     triggerButtonDance(isHolidayMusic);
                 }
 
-                const bgIntensity = Math.min(120, Math.floor((bassAverage - beatThreshold) * 2) + 40);
-                if (isHolidayMusic) {
-                    document.body.style.backgroundColor = isSubscribed 
-                        ? `rgb(${bgIntensity}, 0, 0)` 
-                        : `rgb(0, ${bgIntensity}, 0)`;
-                } else {
-                    document.body.style.backgroundColor = `rgb(${bgIntensity}, ${bgIntensity}, ${bgIntensity})`;
+                if (!isChroma) {
+                    const bgIntensity = Math.min(120, Math.floor((bassAverage - beatThreshold) * 2) + 40);
+                    if (isHolidayMusic) {
+                        document.body.style.backgroundColor = isSubscribed 
+                            ? `rgb(${bgIntensity}, 0, 0)` 
+                            : `rgb(0, ${bgIntensity}, 0)`;
+                    } else {
+                        document.body.style.backgroundColor = `rgb(${bgIntensity}, ${bgIntensity}, ${bgIntensity})`;
+                    }
                 }
             } else {
                 wasFlashing = false;
-                document.body.style.backgroundColor = '#000000';
+                if (!isChroma) {
+                    document.body.style.backgroundColor = '#000000';
+                }
                 subBtn.classList.remove('beat-pop');
                 likeBtn.classList.remove('beat-bounce');
                 bellBtn.classList.remove('beat-bounce');
@@ -307,3 +347,4 @@
     </script>
 </body>
 </html>
+
