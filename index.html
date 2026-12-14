@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beat Subscribe Visualizer</title>
+    <style>
+        body {
+            margin: 0;
+            height: 100vh;
+            background-color: #000000;
+            color: #ffffff;
+            font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            transition: background-color 0.04s ease-out;
+        }
+        #button-stage {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 50px;
+            z-index: 10;
+            padding: 24px 32px;
+            background: rgba(15, 15, 15, 0.75);
+            border-radius: 60px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(8px);
+        }
+        .action-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            border: none;
+            border-radius: 999px;
+            font-size: 18px;
+            font-weight: 700;
+            padding: 16px 28px;
+            cursor: pointer;
+            transition: transform 0.06s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.08s, color 0.08s, box-shadow 0.08s;
+            user-select: none;
+        }
+        #subBtn.unclicked {
+            background-color: #ffffff;
+            color: #0f0f0f;
+            box-shadow: 0 0 25px rgba(255, 255, 255, 0.4);
+        }
+        #subBtn.clicked {
+            background-color: #272727;
+            color: #ffffff;
+            border: 1px solid #444;
+        }
+        #subBtn.holiday-red {
+            background-color: #ff1e1e;
+            color: #ffffff;
+            box-shadow: 0 0 30px rgba(255, 30, 30, 0.8);
+        }
+        #subBtn.holiday-green {
+            background-color: #00e64d;
+            color: #051b09;
+            box-shadow: 0 0 30px rgba(0, 230, 77, 0.8);
+        }
+        .pill-btn {
+            background-color: #272727;
+            color: #ffffff;
+            padding: 16px 22px;
+        }
+        .pill-btn.active {
+            background-color: #ffffff;
+            color: #0f0f0f;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+        }
+        .pill-btn.holiday-red {
+            background-color: #ff1e1e;
+            color: #ffffff;
+        }
+        .pill-btn.holiday-green {
+            background-color: #00e64d;
+            color: #051b09;
+        }
+        .beat-pop {
+            transform: scale(0.91) !important;
+        }
+        .beat-bounce {
+            transform: scale(1.12) !important;
+        }
+        @keyframes ring {
+            0% { transform: rotate(0deg); }
+            25% { transform: rotate(22deg); }
+            50% { transform: rotate(-20deg); }
+            75% { transform: rotate(15deg); }
+            100% { transform: rotate(0deg); }
+        }
+        .ringing {
+            display: inline-block;
+            animation: ring 0.25s ease-in-out;
+        }
+        #controls {
+            background: rgba(20, 20, 20, 0.85);
+            padding: 18px 28px;
+            border-radius: 12px;
+            text-align: center;
+            border: 1px solid #333;
+            z-index: 10;
+            min-width: 280px;
+        }
+        #startBtn {
+            background: #ff0000;
+            color: #ffffff;
+            border: none;
+            padding: 10px 22px;
+            font-size: 15px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+        #status {
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 12px;
+            padding: 5px;
+            border-radius: 4px;
+            background: #111;
+            color: #888;
+        }
+        .holiday-status {
+            color: #4dff4d !important;
+            border: 1px solid #ff4d4d;
+        }
+        .slider-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: 13px;
+            color: #aaa;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="button-stage">
+        <button id="likeBtn" class="action-btn pill-btn">
+            <span id="likeIcon">👍</span> <span id="likeCount">1.2K</span>
+        </button>
+
+        <button id="subBtn" class="action-btn unclicked">
+            <span id="subText">Subscribe</span>
+        </button>
+
+        <button id="bellBtn" class="action-btn pill-btn">
+            <span id="bellIcon">🔔</span>
+        </button>
+
+        <button id="shareBtn" class="action-btn pill-btn">
+            <span>↗️ Share</span>
+        </button>
+    </div>
+
+    <div id="controls">
+        <button id="startBtn">Start Audio Sync</button>
+        <div id="status">Mode: Waiting for audio...</div>
+        
+        <div class="slider-group">
+            <label for="threshold">Beat Sensitivity</label>
+            <input type="range" id="threshold" min="100" max="240" value="170">
+        </div>
+        <div class="slider-group">
+            <label for="jingleThreshold">Sleigh Bell Detection Sensitivity</label>
+            <input type="range" id="jingleThreshold" min="20" max="150" value="65">
+        </div>
+    </div>
+    <script>
+        const startBtn = document.getElementById('startBtn');
+        const thresholdSlider = document.getElementById('threshold');
+        const jingleSlider = document.getElementById('jingleThreshold');
+        const statusEl = document.getElementById('status');
+
+        const subBtn = document.getElementById('subBtn');
+        const subText = document.getElementById('subText');
+        const likeBtn = document.getElementById('likeBtn');
+        const likeCount = document.getElementById('likeCount');
+        const bellBtn = document.getElementById('bellBtn');
+        const bellIcon = document.getElementById('bellIcon');
+        const shareBtn = document.getElementById('shareBtn');
+
+        let audioCtx, analyser, dataArray;
+        let isRunning = false;
+        
+        let holidayScore = 0; 
+        let isSubscribed = false;
+        let beatStep = 0;
+        let wasFlashing = false;
+        let likes = 1200;
+
+        startBtn.addEventListener('click', async () => {
+            if (isRunning) return;
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const source = audioCtx.createMediaStreamSource(stream);
+                
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 512;
+                source.connect(analyser);
+                
+                dataArray = new Uint8Array(analyser.frequencyBinCount);
+                isRunning = true;
+                startBtn.textContent = "Listening to Beat...";
+                startBtn.style.opacity = "0.5";
+                
+                renderLoop();
+            } catch (err) {
+                alert("Microphone access is required to hear the music.");
+            }
+        });
+
+        function renderLoop() {
+            requestAnimationFrame(renderLoop);
+            analyser.getByteFrequencyData(dataArray);
+
+            let bassSum = 0;
+            for (let i = 0; i < 12; i++) bassSum += dataArray[i];
+            const bassAverage = bassSum / 12;
+
+            let highSum = 0;
+            for (let i = 90; i < 180; i++) highSum += dataArray[i];
+            const highAverage = highSum / 90;
+
+            const jingleThreshold = Number(jingleSlider.value);
+            if (highAverage > jingleThreshold) {
+                holidayScore = Math.min(100, holidayScore + 4);
+            } else {
+                holidayScore = Math.max(0, holidayScore - 0.5);
+            }
+            const isHolidayMusic = holidayScore > 30;
+
+            if (isHolidayMusic) {
+                statusEl.textContent = "Mode: Christmas Music (Red & Green)";
+                statusEl.classList.add("holiday-status");
+            } else {
+                statusEl.textContent = "Mode: Standard Music (White)";
+                statusEl.classList.remove("holiday-status");
+            }
+
+            const beatThreshold = Number(thresholdSlider.value);
+            if (bassAverage > beatThreshold) {
+                if (!wasFlashing) {
+                    wasFlashing = true;
+                    isSubscribed = !isSubscribed;
+                    beatStep = (beatStep + 1) % 4;
+                    triggerButtonDance(isHolidayMusic);
+                }
+
+                const bgIntensity = Math.min(120, Math.floor((bassAverage - beatThreshold) * 2) + 40);
+                if (isHolidayMusic) {
+                    document.body.style.backgroundColor = isSubscribed 
+                        ? `rgb(${bgIntensity}, 0, 0)` 
+                        : `rgb(0, ${bgIntensity}, 0)`;
+                } else {
+                    document.body.style.backgroundColor = `rgb(${bgIntensity}, ${bgIntensity}, ${bgIntensity})`;
+                }
+            } else {
+                wasFlashing = false;
+                document.body.style.backgroundColor = '#000000';
+                subBtn.classList.remove('beat-pop');
+                likeBtn.classList.remove('beat-bounce');
+                bellBtn.classList.remove('beat-bounce');
+                shareBtn.classList.remove('beat-bounce');
+            }
+        }
+
+        function triggerButtonDance(isHoliday) {
+            subBtn.className = 'action-btn beat-pop';
+            likeBtn.className = 'action-btn pill-btn';
+            bellBtn.className = 'action-btn pill-btn';
+            shareBtn.className = 'action-btn pill-btn';
+
+            if (isSubscribed) {
+                subText.textContent = "Subscribed ✓";
+                subBtn.classList.add(isHoliday ? 'holiday-green' : 'clicked');
+            } else {
+                subText.textContent = "Subscribe";
+                subBtn.classList.add(isHoliday ? 'holiday-red' : 'unclicked');
+            }
+
+            if (beatStep === 0 || beatStep === 2) {
+                likes++;
+                likeCount.textContent = likes.toLocaleString();
+                likeBtn.classList.add('beat-bounce', isHoliday ? 'holiday-red' : 'active');
+            }
+            if (beatStep === 1 || beatStep === 3) {
+                bellBtn.classList.add('beat-bounce', isHoliday ? 'holiday-green' : 'active');
+                bellIcon.classList.remove('ringing');
+                void bellIcon.offsetWidth;
+                bellIcon.classList.add('ringing');
+            }
+            if (beatStep === 3) {
+                shareBtn.classList.add('beat-bounce', isHoliday ? 'holiday-red' : 'active');
+            }
+        }
+    </script>
+</body>
+</html>
